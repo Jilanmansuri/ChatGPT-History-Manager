@@ -57,4 +57,4 @@ Issues and pull requests are welcome. If you add a feature, try to keep the foot
 
 ## License
 
-[MIT](LICENSE) © Aykut Kardas
+[MIT](LICENSE) © Jilan Mansuri
