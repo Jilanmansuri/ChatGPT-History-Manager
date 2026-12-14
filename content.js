@@ -1537,6 +1537,17 @@ closeButton.addEventListener(
 
     modal.style.display =
       "none";
+    try {
+      sessionStorage.setItem(
+        "cgm-modal-open",
+        "false"
+      );
+    } catch (error) {
+      console.warn(
+        "Unable to save History Manager state:",
+        error
+      );
+    }
 
   }
 );
@@ -1557,6 +1568,17 @@ floatingButton.addEventListener(
 
       modal.style.display =
         "none";
+      try {
+        sessionStorage.setItem(
+          "cgm-modal-open",
+          "false"
+        );
+      } catch (error) {
+        console.warn(
+          "Unable to save History Manager state:",
+          error
+        );
+      }
 
       return;
 
@@ -1565,6 +1587,17 @@ floatingButton.addEventListener(
 
     modal.style.display =
       "flex";
+    try {
+      sessionStorage.setItem(
+        "cgm-modal-open",
+        "true"
+      );
+    } catch (error) {
+      console.warn(
+        "Unable to save History Manager state:",
+        error
+      );
+    }
 
 
     // Load automatically
@@ -1588,6 +1621,71 @@ floatingButton.addEventListener(
 // ============================================================
 // INITIAL
 // ============================================================
+
+function restoreModalState() {
+  let shouldOpen = false;
+
+  try {
+    shouldOpen =
+      sessionStorage.getItem(
+        "cgm-modal-open"
+      ) === "true";
+  } catch (error) {
+    console.warn(
+      "Unable to restore History Manager state:",
+      error
+    );
+  }
+
+  if (shouldOpen) {
+    modal.style.display = "flex";
+
+    if (allChats.length === 0) {
+      fetchAllChats();
+    } else {
+      renderList();
+    }
+  }
+}
+
+
+const extensionNodesObserver =
+  new MutationObserver(() => {
+
+    if (
+      !document.body.contains(
+        floatingButton
+      )
+    ) {
+      document.body.appendChild(
+        floatingButton
+      );
+    }
+
+    if (
+      !document.body.contains(
+        modal
+      )
+    ) {
+      document.body.appendChild(
+        modal
+      );
+    }
+
+  });
+
+
+extensionNodesObserver.observe(
+  document.documentElement,
+  {
+    childList: true,
+    subtree: true
+  }
+);
+
+
+restoreModalState();
+
 
 console.log(
   "ChatGPT Bulk Delete Manager loaded."
