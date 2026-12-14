@@ -8,10 +8,10 @@ A minimal browser extension that adds a **History Manager** panel to [ChatGPT](h
 
 ## Features
 
-- **Sync all chats** — Fetches your full conversation list via ChatGPT’s authenticated APIs (paginated, with gentle rate limiting) for the active page session.
+- **Sync all chats** — Fetches your full conversation list via ChatGPT’s authenticated APIs (paginated, with gentle rate limiting) and shows each page as it loads.
 - **Search** — Filter by title or by the displayed conversation date.
 - **Bulk selection** — Check individual rows or use **Select Visible** to target everything that matches the current search.
-- **Bulk delete** — Removes selected conversations (same soft-hide behavior ChatGPT uses when you delete a chat).
+- **Bulk delete** — Removes selected conversations with bounded parallel requests (same soft-hide behavior ChatGPT uses when you delete a chat).
 - **In-app links** — Open a conversation from the list without leaving ChatGPT.
 
 ## Requirements

@@ -432,6 +432,10 @@ let selectedIds = new Set();
 
 let accessToken = null;
 
+let isSyncing = false;
+
+let isDeleting = false;
+
 let startDate = "";
 
 let endDate = "";
@@ -532,6 +536,8 @@ async function fetchAllChats() {
 
 
   syncButton.disabled = true;
+  isSyncing = true;
+  updateUI();
 
   syncButton.innerText =
     "Loading...";
@@ -597,16 +603,10 @@ async function fetchAllChats() {
         ...data.items
       );
 
+      allChats = [...chats];
+      renderList();
 
       offset += limit;
-
-
-      // Small delay to avoid hammering API
-      await new Promise(
-        resolve =>
-          setTimeout(resolve, 300)
-      );
-
 
       // If API returns less than limit,
       // we have reached the end.
@@ -618,10 +618,13 @@ async function fetchAllChats() {
 
       }
 
+      // Keep a short pause between full pages to avoid hammering the API.
+      await new Promise(
+        resolve =>
+          setTimeout(resolve, 100)
+      );
+
     }
-
-
-    allChats = chats;
 
 
     console.log(
@@ -647,10 +650,13 @@ async function fetchAllChats() {
 
   } finally {
 
+    isSyncing = false;
     syncButton.disabled = false;
 
     syncButton.innerText =
       "Sync All Chats";
+
+    updateUI();
 
   }
 
@@ -946,6 +952,9 @@ function renderList() {
       checkbox.type =
         "checkbox";
 
+      checkbox.disabled =
+        isDeleting;
+
 
       checkbox.className =
         "cgm-checkbox";
@@ -1099,6 +1108,8 @@ function updateUI() {
 
 
   deleteButton.disabled =
+    isSyncing ||
+    isDeleting ||
     selectedIds.size === 0;
 
 
@@ -1126,6 +1137,17 @@ function updateUI() {
           chat.id
         )
     );
+
+  selectAllCheckbox.disabled =
+    isDeleting;
+
+  list.querySelectorAll(
+    ".cgm-checkbox"
+  ).forEach(
+    checkbox => {
+      checkbox.disabled = isDeleting;
+    }
+  );
 
 }
 
@@ -1311,7 +1333,9 @@ selectAllCheckbox.addEventListener(
 async function deleteSelected() {
 
   if (
-    selectedIds.size === 0
+    selectedIds.size === 0 ||
+    isSyncing ||
+    isDeleting
   ) {
 
     return;
@@ -1371,12 +1395,9 @@ async function deleteSelected() {
   }
 
 
-  deleteButton.disabled =
-    true;
-
-
-  syncButton.disabled =
-    true;
+  isDeleting = true;
+  updateUI();
+  syncButton.disabled = true;
 
 
   const ids =
@@ -1390,93 +1411,62 @@ async function deleteSelected() {
     0;
 
 
-  for (
-    const id of ids
-  ) {
+  const deletedIds = new Set();
+  let nextIndex = 0;
+  let completed = 0;
+  const concurrency = Math.min(8, ids.length);
 
-    status.innerText =
-      `Deleting ${deleted + failed + 1} / ${ids.length}...`;
+  async function deleteWorker() {
+    while (nextIndex < ids.length) {
+      const id = ids[nextIndex];
+      nextIndex++;
 
-
-    try {
-
-      const response =
-        await fetch(
+      try {
+        const response = await fetch(
           `/backend-api/conversation/${id}`,
           {
-
             method: "PATCH",
-
             headers: {
-
-              Authorization:
-                `Bearer ${accessToken}`,
-
-              "Content-Type":
-                "application/json"
-
+              Authorization: `Bearer ${accessToken}`,
+              "Content-Type": "application/json"
             },
-
-            body:
-              JSON.stringify({
-                is_visible: false
-              })
-
+            body: JSON.stringify({
+              is_visible: false
+            })
           }
         );
 
+        if (!response.ok) {
+          throw new Error(`HTTP ${response.status}`);
+        }
 
-      if (
-        !response.ok
-      ) {
-
-        throw new Error(
-          `HTTP ${response.status}`
-        );
-
+        deletedIds.add(id);
+        deleted++;
+      } catch (error) {
+        failed++;
+        console.error("Delete failed:", id, error);
       }
 
-
-      deleted++;
-
-
-      // Remove locally
-      allChats =
-        allChats.filter(
-          chat =>
-            chat.id !== id
-        );
-
-
-      selectedIds.delete(
-        id
-      );
-
-
-    } catch (error) {
-
-      failed++;
-
-
-      console.error(
-        "Delete failed:",
-        id,
-        error
-      );
-
+      completed++;
+      status.innerText =
+        `Deleting ${completed} / ${ids.length}...`;
     }
-
-
-    // Small delay
-    await new Promise(
-      resolve =>
-        setTimeout(
-          resolve,
-          250
-        )
-    );
-
   }
+
+  await Promise.all(
+    Array.from(
+      { length: concurrency },
+      () => deleteWorker()
+    )
+  );
+
+  allChats = allChats.filter(
+    chat => !deletedIds.has(chat.id)
+  );
+
+  deletedIds.forEach(
+    id => selectedIds.delete(id)
+  );
 
 
   selectAllCheckbox.checked =
@@ -1489,13 +1479,9 @@ async function deleteSelected() {
 
   renderList();
 
-
-  syncButton.disabled =
-    false;
-
-
-  deleteButton.disabled =
-    selectedIds.size === 0;
+  isDeleting = false;
+  syncButton.disabled = false;
+  updateUI();
 
 
   alert(
